@@ -1,0 +1,95 @@
+# =====================================================================
+# MODULE 4: DISPLAY SECOND-HIGHEST RAINFALL EACH WEEK
+# =====================================================================
+second_highest_module:
+    li   $v0, 4
+    la   $a0, second_heading_msg
+    syscall
+
+    la   $s0, rainfall
+    add  $t1, $zero, $zero          # col = 0 (Week 1)
+
+second_week_loop:
+    addi $t9, $zero, 4
+    beq  $t1, $t9, menu_loop
+
+    addi $t5, $zero, -1             # highest value = -1
+    addi $t6, $zero, -1             # second-highest value = -1
+    addi $t7, $zero, -1             # second-highest day = -1
+    addi $t8, $zero, -1             # highest day = -1
+    add  $t0, $zero, $zero          # row = 0 (Day 1)
+
+second_day_loop:
+    addi $t9, $zero, 7
+    beq  $t0, $t9, second_print_week
+
+    sll  $t3, $t0, 2
+    add  $t3, $t3, $t1
+    sll  $t3, $t3, 2
+    add  $t4, $s0, $t3
+    lw   $t2, 0($t4)
+
+    slt  $t9, $t5, $t2
+    bne  $t9, $zero, second_new_highest
+
+    beq  $t2, $t5, second_next_day
+
+    slt  $t9, $t6, $t2
+    bne  $t9, $zero, second_new_value
+    j    second_next_day
+
+second_new_highest:
+    add  $t6, $t5, $zero
+    add  $t7, $t8, $zero
+    add  $t5, $t2, $zero
+    addi $t8, $t0, 1
+    j    second_next_day
+
+second_new_value:
+    add  $t6, $t2, $zero
+    addi $t7, $t0, 1
+
+second_next_day:
+    addi $t0, $t0, 1
+    j    second_day_loop
+
+second_print_week:
+    li   $v0, 4
+    la   $a0, week_prefix_msg
+    syscall
+
+    addi $a0, $t1, 1
+    li   $v0, 1
+    syscall
+
+    addi $t9, $zero, -1
+    beq  $t6, $t9, second_no_value
+
+    li   $v0, 4
+    la   $a0, second_mid_msg
+    syscall
+
+    add  $a0, $t6, $zero
+    li   $v0, 1
+    syscall
+
+    li   $v0, 4
+    la   $a0, on_day_msg
+    syscall
+
+    add  $a0, $t7, $zero
+    li   $v0, 1
+    syscall
+
+    li   $v0, 4
+    la   $a0, close_msg
+    syscall
+    j    second_next_week
+
+second_no_value:
+    li   $v0, 4
+    la   $a0, no_second_msg
+
+second_next_week:
+    addi $t1, $t1, 1
+    j    second_week_loop
