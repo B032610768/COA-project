@@ -1,6 +1,14 @@
 # =====================================================================
 # MODULE 4: DISPLAY SECOND-HIGHEST RAINFALL EACH WEEK
 # =====================================================================
+
+second_heading_msg: .asciiz "\n--- Second-Highest Rainfall Each Week ---\n"
+week_prefix_msg:    .asciiz "Week "
+second_mid_msg:     .asciiz ": "
+on_day_msg:         .asciiz " mm (Day "
+close_msg:          .asciiz ")\n"
+no_second_msg:      .asciiz ": No second-highest value\n"
+
 second_highest_module:
     li   $v0, 4
     la   $a0, second_heading_msg
