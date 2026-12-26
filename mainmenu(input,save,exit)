@@ -1,0 +1,95 @@
+.data
+# =====================================================================
+# MAIN MENU: INPUT AND SAVE VALUES
+# =====================================================================
+
+rain:        .word 0:28			# 7days, 4weeks
+buffer:      .space 20			# text typed by user
+msg_menu:    .asciiz "\n1. Input/Update values\n2. Exit\nChoice: "
+msg_inday:   .asciiz "Day "
+msg_inwk:    .asciiz " Week "
+msg_colon:   .asciiz ": "
+msg_bad:     .asciiz "Invalid input. Enter a number, 0 or more.\n"
+
+.text
+menu:
+    li   $v0, 4
+    la   $a0, msg_menu
+    syscall
+    jal  readNumber         # read choice
+    beq  $v0, 2, exit
+    bne  $v0, 1, menu       # not 1 or 2, show menu again
+    jal  input
+    j    menu
+exit:
+    li   $v0, 10
+    syscall
+
+input:
+    move $t2, $ra           # save way back to menu
+    la   $t0, rain          # address
+    li   $t1, 0             # counter 0-27
+input_loop:
+    beq  $t1, 28, input_done
+    li   $t3, 4
+    div  $t1, $t3
+    mflo $t4                # day index
+    mfhi $t5                # week index
+
+    li   $v0, 4
+    la   $a0, msg_inday
+    syscall
+    li   $v0, 1
+    addi $a0, $t4, 1
+    syscall
+    li   $v0, 4
+    la   $a0, msg_inwk
+    syscall
+    li   $v0, 1
+    addi $a0, $t5, 1
+    syscall
+    li   $v0, 4
+    la   $a0, msg_colon
+    syscall
+
+    jal  readNumber         # read value
+    bge  $v0, 0, input_save # valid value
+    li   $v0, 4
+    la   $a0, msg_bad
+    syscall
+    j    input_loop         # ask same box again
+
+input_save:
+    sw   $v0, 0($t0)
+    addi $t0, $t0, 4
+    addi $t1, $t1, 1
+    j    input_loop
+input_done:
+    jr   $t2                # back to menu
+
+# ---------- read number: $v0 = number, or -1 if not a number ----------
+readNumber:
+    li   $v0, 8             # read as text
+    la   $a0, buffer
+    li   $a1, 20
+    syscall
+    la   $t6, buffer
+    li   $v0, 0             # the number
+    lb   $t7, 0($t6)
+    beq  $t7, 10, not_number    # only Enter pressed
+check_loop:
+    lb   $t7, 0($t6)        # one character
+    beq  $t7, 10, check_done    # end (Enter)
+    beq  $t7, 0, check_done
+    blt  $t7, '0', not_number   # letters and '-' are rejected
+    bgt  $t7, '9', not_number
+    mul  $v0, $v0, 10
+    addi $t7, $t7, -48      # character to digit
+    add  $v0, $v0, $t7
+    bgt  $v0, 100000, not_number    # too big
+    addi $t6, $t6, 1
+    j    check_loop
+not_number:
+    li   $v0, -1
+check_done:
+    jr   $ra
