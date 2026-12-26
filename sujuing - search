@@ -1,0 +1,86 @@
+# =====================================================================
+# MODULE 1: SEARCH A RAINFALL VALUE
+# =====================================================================
+.data
+# Test array: 7 rows (days) x 4 columns (weeks), stored row by row
+# Sample data - Delete when combine with main menu
+rain: .word 10,20,30,40,  50,5,60,70,  15,25,35,45,  0,0,0,0,  99,12,8,33,  7,88,2,14,  60,3,100,9
+
+msg_ask:    .asciiz "\nDays: 1-Mon 2-Tue 3-Wed 4-Thu 5-Fri 6-Sat 7-Sun\nEnter rainfall value to search (mm): "
+msg_neg:    .asciiz "Invalid input. Value cannot be negative.\n"
+msg_week:   .asciiz "Week "
+msg_found:  .asciiz ": found on day "
+msg_none:   .asciiz "The searched value is not found\n"
+msg_nl:     .asciiz "\n"
+
+.text
+.globl main
+main:
+    jal search		    
+    li $v0, 10              # exit
+    syscall
+
+# ---------- Search module ----------
+search:
+    la $a0, msg_ask
+    li $v0, 4
+    syscall
+    li $v0, 5               # read value
+    syscall
+    bge $v0, 0, input_ok    # 0 or above is valid
+    la $a0, msg_neg
+    li $v0, 4
+    syscall
+    j search                # ask again
+
+input_ok:
+    move $s2, $v0           # value to search
+    la  $s0, rain           # array base address
+    li  $s1, 0              # col = week index (0-3)
+    li  $s4, 0              # number of matches
+
+search_week_loop:
+    beq $s1, 4, search_done # all 4 weeks done?
+    li  $s3, 0              # row = day index (0-6)
+
+search_day_loop:
+    beq $s3, 7, search_next_week  # all 7 days done?
+    sll $t0, $s3, 2         # row * 4
+    add $t0, $t0, $s1       # + col
+    sll $t0, $t0, 2         # * 4 bytes
+    add $t0, $t0, $s0       # + base address
+    lw  $t1, 0($t0)         # t1 = rain[row][col]
+    bne $t1, $s2, search_next_day  # not the value, skip
+
+    la $a0, msg_week
+    li $v0, 4
+    syscall
+    addi $a0, $s1, 1        # week number (1-4)
+    li $v0, 1
+    syscall
+    la $a0, msg_found
+    li $v0, 4
+    syscall
+    addi $a0, $s3, 1        # day number (1-7)
+    li $v0, 1
+    syscall
+    la $a0, msg_nl
+    li $v0, 4
+    syscall
+    addi $s4, $s4, 1        # count the match
+
+search_next_day:
+    addi $s3, $s3, 1
+    j search_day_loop
+
+search_next_week:
+    addi $s1, $s1, 1
+    j search_week_loop
+
+search_done:
+    bne $s4, 0, search_return    # found at least one
+    la $a0, msg_none
+    li $v0, 4
+    syscall
+search_return:
+    jr $ra
