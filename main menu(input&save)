@@ -1,0 +1,53 @@
+.data
+# =====================================================================
+# MAIN MENU: INPUT AND SAVE VALUES
+# =====================================================================
+
+rain:        .word 0:28			# 7days, 4weeks
+msg_inday:   .asciiz "Day "
+msg_inwk:    .asciiz " Week "
+msg_colon:   .asciiz ": "
+msg_bad:     .asciiz "Value cannot be negative.\n"
+
+.text
+input:
+    la   $t0, rain          # address
+    li   $t1, 0             # counter 0-27
+input_loop:
+    beq  $t1, 28, input_done
+    li   $t3, 4
+    div  $t1, $t3
+    mflo $t4                # day index
+    mfhi $t5                # week index
+
+    li   $v0, 4
+    la   $a0, msg_inday
+    syscall
+    li   $v0, 1
+    addi $a0, $t4, 1
+    syscall
+    li   $v0, 4
+    la   $a0, msg_inwk
+    syscall
+    li   $v0, 1
+    addi $a0, $t5, 1
+    syscall
+    li   $v0, 4
+    la   $a0, msg_colon
+    syscall
+
+    li   $v0, 5            	 # read value
+    syscall
+    bge  $v0, 0, input_save	 # jump to input_save for value >0	
+    li   $v0, 4
+    la   $a0, msg_bad
+    syscall
+    j    input_loop         	 # ask same box again
+
+input_save:
+    sw   $v0, 0($t0)
+    addi $t0, $t0, 4
+    addi $t1, $t1, 1
+    j    input_loop
+input_done:
+    jr   $ra			# end loop
