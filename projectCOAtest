@@ -1,0 +1,455 @@
+.data
+# =====================================================================
+# MODULE 3: DISPLAY VALUES IN ASCENDING OR DESCENDING ORDER
+# =====================================================================
+
+rain:        .word 0:28			# 7days, 4weeks
+buffer:      .space 20			# text typed by user
+msg_menu:    .asciiz "\n===== Rainfall Menu =====\nDays: 1=Monday 2=Tuesday 3=Wednesday 4=Thursday\n      5=Friday 6=Saturday 7=Sunday\n1. Input/Update values\n2. Search a value\n3. Highest value\n4. Second-highest value\n5. Descending order\n6. Exit\nChoice: "
+msg_choice:  .asciiz "Invalid choice. Enter 1-6.\n"
+msg_desc:    .asciiz "\n--- Rainfall in Descending Order (mm) ---\n"
+msg_space:   .asciiz " "
+msg_end:     .asciiz "\n"
+.align 2
+sorted:      .word 0:28             # copy of rain, for sorting
+
+.text
+.globl main
+main:
+menu_loop:
+    li   $v0, 4
+    la   $a0, msg_menu
+    syscall
+    li   $v0, 8                 # read choice as text
+    la   $a0, buffer
+    li   $a1, 20
+    syscall
+    lb   $t0, buffer            # first character
+    lb   $t1, buffer+1          # must be followed by Enter
+    bne  $t1, 10, bad_choice
+    beq  $t0, '1', do_input
+    beq  $t0, '2', do_search
+    beq  $t0, '3', do_highest
+    beq  $t0, '4', do_second
+    beq  $t0, '5', do_descending
+    beq  $t0, '6', exit
+bad_choice:
+    li   $v0, 4
+    la   $a0, msg_choice
+    syscall
+    j    menu_loop
+
+do_input:
+    jal  input
+    j    menu_loop
+do_search:
+    jal  search
+    j    menu_loop
+do_highest:
+    jal  highest
+    j    menu_loop
+do_second:
+    jal  second_highest_module
+    j    menu_loop
+do_descending:
+    jal  descending
+    j    menu_loop
+exit:
+    li   $v0, 10
+    syscall
+
+# ---------- Descending order ----------
+descending:
+    # 1) copy rain into sorted, so rain stays unchanged
+    la   $t0, rain
+    la   $t1, sorted
+    li   $t2, 0
+desc_copy:
+    lw   $t3, 0($t0)
+    sw   $t3, 0($t1)
+    addi $t0, $t0, 4
+    addi $t1, $t1, 4
+    addi $t2, $t2, 1
+    blt  $t2, 28, desc_copy
+
+    # 2) bubble sort, largest first
+    li   $t4, 27                # comparisons in this pass
+desc_pass:
+    la   $t1, sorted
+    li   $t2, 0
+desc_compare:
+    lw   $t5, 0($t1)            # left
+    lw   $t6, 4($t1)            # right
+    bge  $t5, $t6, desc_no_swap
+    sw   $t6, 0($t1)            # swap
+    sw   $t5, 4($t1)
+desc_no_swap:
+    addi $t1, $t1, 4
+    addi $t2, $t2, 1
+    blt  $t2, $t4, desc_compare
+    addi $t4, $t4, -1
+    bgtz $t4, desc_pass
+
+    # 3) print the 28 values
+    li   $v0, 4
+    la   $a0, msg_desc
+    syscall
+    la   $t1, sorted
+    li   $t2, 0
+desc_print:
+    li   $v0, 1
+    lw   $a0, 0($t1)
+    syscall
+    li   $v0, 4
+    la   $a0, msg_space
+    syscall
+    addi $t1, $t1, 4
+    addi $t2, $t2, 1
+    blt  $t2, 28, desc_print
+    li   $v0, 4
+    la   $a0, msg_end
+    syscall
+    jr   $ra
+
+# ---------- Input ----------
+input:
+    move $t2, $ra           # save way back to menu
+    la   $t0, rain          # address
+    li   $t1, 0             # counter 0-27
+input_loop:
+    beq  $t1, 28, input_done
+    li   $t3, 4
+    div  $t1, $t3
+    mflo $t4                # day index
+    mfhi $t5                # week index
+
+    li   $v0, 4
+    la   $a0, msg_inday
+    syscall
+    li   $v0, 1
+    addi $a0, $t4, 1
+    syscall
+    li   $v0, 4
+    la   $a0, msg_inwk
+    syscall
+    li   $v0, 1
+    addi $a0, $t5, 1
+    syscall
+    li   $v0, 4
+    la   $a0, msg_colon
+    syscall
+
+    jal  readNumber         # read value
+    bge  $v0, 0, input_save # valid value
+    li   $v0, 4
+    la   $a0, msg_bad
+    syscall
+    j    input_loop         # ask same box again
+
+input_save:
+    sw   $v0, 0($t0)
+    addi $t0, $t0, 4
+    addi $t1, $t1, 1
+    j    input_loop
+input_done:
+    jr   $t2                # back to menu
+
+# ---------- read number: $v0 = number, or -1 if not a number ----------
+readNumber:
+    li   $v0, 8             # read as text
+    la   $a0, buffer
+    li   $a1, 20
+    syscall
+    la   $t6, buffer
+    li   $v0, 0             # the number
+    lb   $t7, 0($t6)
+    beq  $t7, 10, not_number    # only Enter pressed
+check_loop:
+    lb   $t7, 0($t6)        # one character
+    beq  $t7, 10, check_done    # end (Enter)
+    beq  $t7, 0, check_done
+    blt  $t7, '0', not_number   # letters and '-' are rejected
+    bgt  $t7, '9', not_number
+    mul  $v0, $v0, 10
+    addi $t7, $t7, -48      # character to digit
+    add  $v0, $v0, $t7
+    bgt  $v0, 100000, not_number    # too big
+    addi $t6, $t6, 1
+    j    check_loop
+not_number:
+    li   $v0, -1
+check_done:
+    jr   $ra
+
+# ---------- Search module ----------
+search:
+    la $a0, msg_ask
+    li $v0, 4
+    syscall
+    li $v0, 5               # read value
+    syscall
+    bge $v0, 0, input_ok    # 0 or above is valid
+    la $a0, msg_neg
+    li $v0, 4
+    syscall
+    j search                # ask again
+
+input_ok:
+    move $s2, $v0           # value to search
+    la  $s0, rain           # array base address
+    li  $s1, 0              # col = week index (0-3)
+    li  $s4, 0              # number of matches
+
+search_week_loop:
+    beq $s1, 4, search_done # all 4 weeks done?
+    li  $s3, 0              # row = day index (0-6)
+
+search_day_loop:
+    beq $s3, 7, search_next_week  # all 7 days done?
+    sll $t0, $s3, 2         # row * 4
+    add $t0, $t0, $s1       # + col
+    sll $t0, $t0, 2         # * 4 bytes
+    add $t0, $t0, $s0       # + base address
+    lw  $t1, 0($t0)         # t1 = rain[row][col]
+    bne $t1, $s2, search_next_day  # not the value, skip
+
+    la $a0, msg_week
+    li $v0, 4
+    syscall
+    addi $a0, $s1, 1        # week number (1-4)
+    li $v0, 1
+    syscall
+    la $a0, msg_found
+    li $v0, 4
+    syscall
+    addi $a0, $s3, 1        # day number (1-7)
+    li $v0, 1
+    syscall
+    la $a0, msg_nl
+    li $v0, 4
+    syscall
+    addi $s4, $s4, 1        # count the match
+
+search_next_day:
+    addi $s3, $s3, 1
+    j search_day_loop
+
+search_next_week:
+    addi $s1, $s1, 1
+    j search_week_loop
+
+search_done:
+    bne $s4, 0, search_return    # found at least one
+    la $a0, msg_none
+    li $v0, 4
+    syscall
+search_return:
+    jr $ra
+
+# ---------- Highest module ----------
+highest:
+    la  $s0, rain           # array base address
+    li  $s1, 0              # col = week index (0-3)
+    li  $s5, 0              # overall highest: week
+    li  $s6, -1             # overall highest: value
+    li  $s7, 0              # overall highest: day
+
+week_loop:
+    beq $s1, 4, done_weeks  # all 4 weeks done?
+    li  $s2, 0              # row = day index (0-6)
+    li  $s3, -1             # highest this week
+    li  $s4, 0              # day of highest this week
+
+day_loop:
+    beq $s2, 7, print_week  # all 7 days done?
+    sll $t0, $s2, 2         # row * 4
+    add $t0, $t0, $s1       # + col
+    sll $t0, $t0, 2         # * 4 bytes
+    add $t0, $t0, $s0       # + base address
+    lw  $t1, 0($t0)         # t1 = rain[row][col]
+    ble $t1, $s3, next_day  # not higher, skip
+    move $s3, $t1           # new highest
+    addi $s4, $s2, 1        # day number (1-7)
+next_day:
+    addi $s2, $s2, 1
+    j day_loop
+
+print_week:
+    la $a0, msg_week
+    li $v0, 4
+    syscall
+    addi $a0, $s1, 1        # week number (1-4)
+    li $v0, 1
+    syscall
+    la $a0, msg_day
+    li $v0, 4
+    syscall
+    move $a0, $s4
+    li $v0, 1
+    syscall
+    la $a0, msg_open
+    li $v0, 4
+    syscall
+    move $a0, $s3
+    li $v0, 1
+    syscall
+    la $a0, msg_close
+    li $v0, 4
+    syscall
+
+    ble $s3, $s6, next_week # update overall highest if needed
+    move $s6, $s3
+    move $s7, $s4
+    addi $s5, $s1, 1
+next_week:
+    addi $s1, $s1, 1
+    j week_loop
+
+done_weeks:
+    la $a0, msg_all
+    li $v0, 4
+    syscall
+    move $a0, $s6
+    li $v0, 1
+    syscall
+    la $a0, msg_onday
+    li $v0, 4
+    syscall
+    move $a0, $s7
+    li $v0, 1
+    syscall
+    la $a0, msg_inweek
+    li $v0, 4
+    syscall
+    move $a0, $s5
+    li $v0, 1
+    syscall
+    la $a0, msg_nl
+    li $v0, 4
+    syscall
+    jr $ra
+
+# ---------- Second highest ----------
+second_highest_module:
+    li   $v0, 4
+    la   $a0, second_heading_msg
+    syscall
+
+    la   $s0, rain
+    add  $t1, $zero, $zero          # col = 0 (Week 1)
+
+second_week_loop:
+    addi $t9, $zero, 4
+    beq  $t1, $t9, second_done
+
+    addi $t5, $zero, -1             # highest value = -1
+    addi $t6, $zero, -1             # second-highest value = -1
+    addi $t7, $zero, -1             # second-highest day = -1
+    addi $t8, $zero, -1             # highest day = -1
+    add  $t0, $zero, $zero          # row = 0 (Day 1)
+
+second_day_loop:
+    addi $t9, $zero, 7
+    beq  $t0, $t9, second_print_week
+
+    sll  $t3, $t0, 2
+    add  $t3, $t3, $t1
+    sll  $t3, $t3, 2
+    add  $t4, $s0, $t3
+    lw   $t2, 0($t4)
+
+    slt  $t9, $t5, $t2
+    bne  $t9, $zero, second_new_highest
+
+    beq  $t2, $t5, second_next_day
+
+    slt  $t9, $t6, $t2
+    bne  $t9, $zero, second_new_value
+    j    second_next_day
+
+second_new_highest:
+    add  $t6, $t5, $zero
+    add  $t7, $t8, $zero
+    add  $t5, $t2, $zero
+    addi $t8, $t0, 1
+    j    second_next_day
+
+second_new_value:
+    add  $t6, $t2, $zero
+    addi $t7, $t0, 1
+
+second_next_day:
+    addi $t0, $t0, 1
+    j    second_day_loop
+
+second_print_week:
+    li   $v0, 4
+    la   $a0, week_prefix_msg
+    syscall
+
+    addi $a0, $t1, 1
+    li   $v0, 1
+    syscall
+
+    addi $t9, $zero, -1
+    beq  $t6, $t9, second_no_value
+
+    li   $v0, 4
+    la   $a0, second_mid_msg
+    syscall
+
+    add  $a0, $t6, $zero
+    li   $v0, 1
+    syscall
+
+    li   $v0, 4
+    la   $a0, on_day_msg
+    syscall
+
+    add  $a0, $t7, $zero
+    li   $v0, 1
+    syscall
+
+    li   $v0, 4
+    la   $a0, close_msg
+    syscall
+    j    second_next_week
+
+second_no_value:
+    li   $v0, 4
+    la   $a0, no_second_msg
+    syscall
+
+second_next_week:
+    addi $t1, $t1, 1
+    j    second_week_loop
+second_done:
+    jr   $ra
+
+.data
+msg_inday:   .asciiz "Day "
+msg_inwk:    .asciiz " Week "
+msg_colon:   .asciiz ": "
+msg_bad:     .asciiz "Invalid input. Enter a number, 0 or more.\n"
+msg_ask:    .asciiz "\nDays: 1-Mon 2-Tue 3-Wed 4-Thu 5-Fri 6-Sat 7-Sun\nEnter rainfall value to search (mm): "
+msg_neg:    .asciiz "Invalid input. Value cannot be negative.\n"
+msg_week:   .asciiz "Week "
+msg_found:  .asciiz ": found on day "
+msg_none:   .asciiz "The searched value is not found\n"
+msg_nl:     .asciiz "\n"
+msg_day:    .asciiz ": highest on day "
+msg_open:   .asciiz " ("
+msg_close:  .asciiz " mm)\n"
+msg_all:    .asciiz "Overall highest: "
+msg_onday:  .asciiz " mm on day "
+msg_inweek: .asciiz ", Week "
+# =====================================================================
+# MODULE 4: DISPLAY SECOND-HIGHEST RAINFALL EACH WEEK
+# =====================================================================
+
+second_heading_msg: .asciiz "\n--- Second-Highest Rainfall Each Week ---\n"
+week_prefix_msg:    .asciiz "Week "
+second_mid_msg:     .asciiz ": "
+on_day_msg:         .asciiz " mm (Day "
+close_msg:          .asciiz ")\n"
+no_second_msg:      .asciiz ": No second-highest value\n"
