@@ -183,16 +183,17 @@ check_done:
 
 # ---------- Search module ----------
 search:
-    la $a0, msg_ask
-    li $v0, 4
+    move $s5, $ra           # save way back to menu
+search_ask:
+    la   $a0, msg_ask
+    li   $v0, 4
     syscall
-    li $v0, 5               # read value
+    jal  readNumber         # returns -1 if invalid
+    bge  $v0, 0, input_ok   # 0 or above is valid
+    la   $a0, msg_bad       # "Invalid input. Enter a number, 0 or more."
+    li   $v0, 4
     syscall
-    bge $v0, 0, input_ok    # 0 or above is valid
-    la $a0, msg_neg
-    li $v0, 4
-    syscall
-    j search                # ask again
+    j    search_ask         # ask again
 
 input_ok:
     move $s2, $v0           # value to search
