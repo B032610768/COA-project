@@ -245,7 +245,7 @@ search_done:
     li $v0, 4
     syscall
 search_return:
-    jr $ra
+    jr $s5
 
 # ---------- Highest module ----------
 highest:
